@@ -122,8 +122,8 @@ class MIRT():
             loss = loss_function(pred, response)
             losses.append(loss.mean().item())
             
-            y_pred.extend(pred.tolist())
-            y_true.extend(response.tolist())
+            y_pred.extend(pred.detach().cpu().tolist())
+            y_true.extend(response.detach().cpu().tolist())
 
         print("[Valid Loss] %.6f" % (float(np.mean(losses))))
         self.irt_net.train()
@@ -131,9 +131,11 @@ class MIRT():
 
     def generate(self, llm, item, device="cpu"):
         self.irt_net = self.irt_net.to(device)
+        self.irt_net.eval()
         llm: torch.Tensor = llm.to(device)
         item: torch.Tensor = item.to(device)
-        pred, theta, a, b = self.irt_net(llm, item) 
+        with torch.no_grad():
+            pred, theta, a, b = self.irt_net(llm, item)
         return pred.tolist()
     
     def get_theta(self, llm, item, device="cpu"):
@@ -163,5 +165,5 @@ class MIRT():
         logging.info("save parameters to %s" % filepath)
 
     def load(self, filepath):
-        self.irt_net.load_state_dict(torch.load(filepath, map_location="cuda"))
+        self.irt_net.load_state_dict(torch.load(filepath, map_location="cpu"))
         logging.info("load parameters from %s" % filepath)

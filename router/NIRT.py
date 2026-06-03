@@ -115,17 +115,19 @@ class NIRT():
             losses.append(loss.mean().item())
             
             y_pred.extend(pred.detach().cpu().tolist())
-            y_true.extend(y.tolist())
+            y_true.extend(y.detach().cpu().tolist())
 
         print("[Valid Loss] %.6f" % (float(np.mean(losses))))
         return np.sqrt(mean_squared_error(y_true, y_pred)), mean_absolute_error(y_true, y_pred), roc_auc_score(np.array(y_true)>= 0.5, np.array(y_pred)>= 0.5), accuracy_score(np.array(y_true) >= 0.5, np.array(y_pred) >= 0.5)
 
     def generate(self, llm, item, knowledge_emb, device="cpu"):
         self.nirt_net = self.nirt_net.to(device)
+        self.nirt_net.eval()
         llm: torch.Tensor = llm.to(device)
         item: torch.Tensor = item.to(device)
         knowledge_emb: torch.Tensor = knowledge_emb.to(device)
-        pred, theta, a, b, r = self.nirt_net(llm, item, knowledge_emb)
+        with torch.no_grad():
+            pred, theta, a, b, r = self.nirt_net(llm, item, knowledge_emb)
         return pred.tolist()
     
     def get_theta(self, llm, item, knowledge_emb, device="cpu"):
@@ -165,5 +167,5 @@ class NIRT():
         logging.info("save parameters to %s" % filepath)
 
     def load(self, filepath):
-        self.nirt_net.load_state_dict(torch.load(filepath, map_location="cuda"))
+        self.nirt_net.load_state_dict(torch.load(filepath, map_location="cpu"))
         logging.info("load parameters from %s" % filepath)
